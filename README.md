@@ -1,6 +1,6 @@
 # Briefcheck
 
-Briefcheck helps student teams review a draft against a submission checklist. It finds the passage that best matches each requirement and flags weaker matches for a closer look.
+Briefcheck helps student teams review a draft against a submission checklist. It finds the passage that best matches each requirement, selects that passage in the draft, and flags weaker matches for a closer look.
 
 [Open the demo](https://kniggukniggu-droid.github.io/briefcheck-openbuild/)
 
@@ -14,7 +14,11 @@ Briefcheck helps student teams review a draft against a submission checklist. It
 
    ![Briefcheck evidence map with three possible matches and a weak offline-use match](media/02-evidence.png)
 
-3. Add evidence and run the review again. When the draft explicitly explains offline behavior, Briefcheck finds the new passage.
+3. Select **Show in draft** to highlight the exact source passage. Review its surrounding sentences before deciding whether it satisfies the requirement.
+
+   ![Briefcheck highlighting the test evidence inside the submission draft](media/source-selection.png)
+
+4. Add evidence and run the review again. When the draft explicitly explains offline behavior, Briefcheck finds the new passage.
 
    ![Briefcheck reviewing a new draft that describes offline use](media/03-revision.png)
 
@@ -26,7 +30,7 @@ The browser fetches the MediaPipe library and model weights from jsDelivr and Go
 
 ## Tests and limitations
 
-Verified with Chrome and the live model. The walkthrough checks model and test evidence, a requirement the draft omits, and a rerun after editing. The page also fits a 390-pixel viewport. The review test observed GET requests only. Scores can miss paraphrases or favor a passage that mentions a requirement without satisfying it. For example, the model can rank a future plan highly when the reviewer asks for a completed test. The prototype targets English. Its first load needs internet access.
+Verified with Chrome and the live model. The walkthrough checks model and test evidence, a requirement the draft omits, and a rerun after editing. The source selection matched the displayed quote with keyboard activation on desktop and with a click at a 390-pixel viewport. The review test observed GET requests only. Scores can miss paraphrases or favor a passage that mentions a requirement without satisfying it. For example, the model can rank a future plan highly when the reviewer asks for a completed test. The prototype targets English. Its first load needs internet access.
 
 ## Run locally
 

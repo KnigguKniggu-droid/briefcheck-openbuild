@@ -47,12 +47,22 @@ async function getEngine() {
 
 function passages(value) {
   const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
-  return value.trim().split(/\n+/).flatMap((line) => {
-    const trimmed = line.trim();
-    if (!trimmed) return [];
-    const sentences = Array.from(segmenter.segment(trimmed), ({ segment }) => segment.trim()).filter(Boolean);
-    return trimmed.length <= 480 ? [trimmed, ...sentences] : sentences;
-  }).filter((value, index, all) => all.indexOf(value) === index);
+  const candidates = new Map();
+  function addPassage(raw, offset) {
+    const passage = raw.trim();
+    if (!passage || candidates.has(passage)) return;
+    const start = offset + raw.length - raw.trimStart().length;
+    candidates.set(passage, { passage, start, end: start + passage.length });
+  }
+
+  for (const line of value.matchAll(/[^\n]+/g)) {
+    const raw = line[0];
+    if (raw.trim().length <= 480) addPassage(raw, line.index);
+    for (const { segment, index } of segmenter.segment(raw)) {
+      addPassage(segment, line.index + index);
+    }
+  }
+  return [...candidates.values()];
 }
 
 function terms(value) {
@@ -66,7 +76,7 @@ function termOverlap(query, passage) {
 }
 
 function render(reviews) {
-  const cards = reviews.map(({ requirement, passage, score }) => {
+  const cards = reviews.map(({ requirement, passage, score, start, end }) => {
     const card = document.createElement("article");
     card.className = "result";
     const header = document.createElement("div");
@@ -83,7 +93,20 @@ function render(reviews) {
     const detail = document.createElement("small");
     detail.className = "score";
     detail.textContent = "Closest passage · match score " + score.toFixed(2);
-    card.append(header, quote, detail);
+    const show = document.createElement("button");
+    show.className = "show-passage";
+    show.type = "button";
+    show.textContent = "Show in draft ↗";
+    show.setAttribute("aria-label", "Show in draft: " + requirement);
+    show.addEventListener("click", () => {
+      draft.focus();
+      draft.setSelectionRange(start, end);
+      status.textContent = "Selected the closest passage in your draft. Check it for proof.";
+    });
+    const controls = document.createElement("div");
+    controls.className = "result-controls";
+    controls.append(detail, show);
+    card.append(header, quote, controls);
     return card;
   });
   results.replaceChildren(...cards);
@@ -131,16 +154,16 @@ form.addEventListener("submit", async (event) => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     if (brief.value !== originalBrief || draft.value !== originalDraft) return;
 
-    const vectors = chunks.map((passage) => ({
-      passage, embedding: embed(passage), words: terms(passage)
+    const vectors = chunks.map((chunk) => ({
+      ...chunk, embedding: embed(chunk.passage), words: terms(chunk.passage)
     }));
     const reviews = requirements.map((requirement) => {
       const query = embed(requirement);
       const queryWords = terms(requirement);
-      let best = { score: -Infinity, passage: "" };
-      for (const { passage, embedding, words } of vectors) {
+      let best = { score: -Infinity };
+      for (const { passage, start, end, embedding, words } of vectors) {
         const score = 0.85 * similarity(query, embedding) + 0.15 * termOverlap(queryWords, words);
-        if (score > best.score) best = { score, passage };
+        if (score > best.score) best = { score, passage, start, end };
       }
       return { requirement, ...best };
     });

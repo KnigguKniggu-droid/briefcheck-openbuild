@@ -62,7 +62,11 @@ textarea::placeholder { color: #606d64; }
 .badge { border-radius: 4px; padding: 2px 7px; font-weight: 750; font-size: 11px; white-space: nowrap; background: #dcecdf; color: #254a33; }
 .weak { background: #f5e6d5; color: #774403; }
 .result blockquote { margin: 7px 0 0; padding: 3px 0 3px 10px; border-left: 2px solid #a5bbaa; font-size: 13px; color: #34483b; overflow-wrap: anywhere; }
-.score { display: block; color: var(--soft); margin: 5px 0 0; font-size: 11px; }
+.result-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; margin-top: 3px; }
+.score { display: block; color: var(--soft); font-size: 11px; }
+.show-passage { padding: 4px 0 4px 6px; border: 0; background: transparent; color: var(--forest); font-size: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.show-passage:hover { color: #38674c; }
+#draft::selection { background: #c4e7b0; color: var(--ink); }
 footer { display: flex; gap: 12px; flex-wrap: wrap; justify-content: space-between; color: var(--soft); padding: 19px 0 24px; font-size: 12px; }
 @media (max-width: 850px) {
   .shell { width: min(680px, calc(100% - 34px)); }
