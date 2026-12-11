@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Find the passages that support your submission checklist. On-device AI for student builders.">
+  <title>Briefcheck — Find your evidence</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="./" aria-label="Briefcheck home"><span class="brand-mark" aria-hidden="true">✓</span> Briefcheck</a>
+      <span class="engine"><i aria-hidden="true"></i> On-device AI <span class="engine-extra">· Google MediaPipe</span></span>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">Does your draft<br> <em>meet the brief?</em></h1>
+        <p>Find the passage that best matches each requirement, then see where your submission needs more work.</p>
+      </div>
+      <aside class="principle">
+        <span class="principle-mark" aria-hidden="true">↳</span>
+        <p><strong>See the evidence</strong>Each result points back to an exact passage from your draft.</p>
+      </aside>
+    </section>
+    <section class="workbench" aria-label="Review a draft">
+      <form class="editor" id="review-form">
+        <div class="panel-head">
+          <h2>Review a draft</h2>
+          <button class="example" id="example" type="button">Load example <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="field">
+          <label for="brief">Requirements</label>
+          <p id="brief-help">Enter one requirement per line.</p>
+          <textarea id="brief" rows="5" maxlength="1800" required aria-describedby="brief-help" placeholder="Describe the AI model and its role."></textarea>
+        </div>
+        <div class="field">
+          <label for="draft">Submission draft</label>
+          <p id="draft-help">Paste the text a reviewer will read.</p>
+          <textarea id="draft" rows="8" maxlength="9000" required aria-describedby="draft-help" placeholder="Paste your draft here…"></textarea>
+        </div>
+        <div class="actions">
+          <button class="primary" id="analyze" type="submit">Find evidence <span aria-hidden="true">→</span></button>
+          <span>Your text stays in this browser.</span>
+        </div>
+      </form>
+      <section class="report" aria-labelledby="report-title">
+        <div class="panel-head">
+          <h2 id="report-title">Evidence map</h2>
+          <span id="report-count" class="report-count"></span>
+        </div>
+        <p id="status" class="status" role="status" aria-atomic="true">Ready to analyze.</p>
+        <div id="results">
+          <div class="empty">
+            <div class="empty-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+            <strong>Your results will appear here.</strong>
+            <p>Try the example to see how Briefcheck pairs a requirement with evidence.</p>
+          </div>
+        </div>
+      </section>
+    </section>
+    <footer><span>Briefcheck · AI OpenBuild</span><a href="https://developers.google.com/edge/mediapipe/solutions/text/text_embedder">About the AI model ↗</a></footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

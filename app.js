@@ -1,0 +1,143 @@
+const exampleBrief = [
+  "Identify the AI model and explain what the model does.",
+  "Describe a specific test and its result.",
+  "Name the project contributors and their roles.",
+  "Give one limitation or failure case."
+].join("\n");
+
+const exampleDraft = [
+  "TrailTag helps student hikers catalog photos from campus walks. MobileNet sorts the uploaded photos into likely categories such as bird, tree, and trail sign.",
+  "We checked our classifier against twelve hand-labeled pictures. It correctly labeled ten, and the other two showed the wrong category.",
+  "Morgan designed the interface. Riley built the image classifier."
+].join("\n\n");
+
+const sdk = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-text@1.3.0";
+const modelUrl = "https://storage.googleapis.com/mediapipe-tasks/text_embedder/universal_sentence_encoder.tflite";
+const matchThreshold = 0.33;
+const form = document.querySelector("#review-form");
+const brief = document.querySelector("#brief");
+const draft = document.querySelector("#draft");
+const analyze = document.querySelector("#analyze");
+const status = document.querySelector("#status");
+const count = document.querySelector("#report-count");
+const results = document.querySelector("#results");
+const empty = results.firstElementChild.cloneNode(true);
+let engine;
+
+async function getEngine() {
+  if (!engine) {
+    engine = (async () => {
+      const { FilesetResolver, TextEmbedder } = await import(sdk + "/text_bundle.mjs");
+      const files = await FilesetResolver.forTextTasks(sdk + "/wasm");
+      const embedder = await TextEmbedder.createFromOptions(files, {
+        baseOptions: { modelAssetPath: modelUrl }
+      });
+      return {
+        embed: (value) => embedder.embed(value).embeddings[0],
+        similarity: (first, second) => TextEmbedder.cosineSimilarity(first, second)
+      };
+    })().catch((error) => {
+      engine = undefined;
+      throw error;
+    });
+  }
+  return engine;
+}
+
+function passages(value) {
+  const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+  return value.trim().split(/\n+/).flatMap((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return [];
+    const sentences = Array.from(segmenter.segment(trimmed), ({ segment }) => segment.trim()).filter(Boolean);
+    return trimmed.length <= 480 ? [trimmed, ...sentences] : sentences;
+  }).filter((value, index, all) => all.indexOf(value) === index);
+}
+
+function render(reviews) {
+  const cards = reviews.map(({ requirement, passage, score }) => {
+    const card = document.createElement("article");
+    card.className = "result";
+    const header = document.createElement("div");
+    header.className = "result-header";
+    const title = document.createElement("h3");
+    title.textContent = requirement;
+    const badge = document.createElement("span");
+    const strong = score >= matchThreshold;
+    badge.className = strong ? "badge" : "badge weak";
+    badge.textContent = strong ? "Possible evidence" : "Needs review";
+    header.append(title, badge);
+    const quote = document.createElement("blockquote");
+    quote.textContent = passage;
+    const detail = document.createElement("small");
+    detail.className = "score";
+    detail.textContent = (strong ? "Closest passage" : "Weakest evidence flag · closest passage") + " · similarity " + score.toFixed(2);
+    card.append(header, quote, detail);
+    return card;
+  });
+  results.replaceChildren(...cards);
+  const matches = reviews.filter(({ score }) => score >= matchThreshold).length;
+  count.textContent = matches + " of " + reviews.length + " with possible evidence";
+}
+
+function clearResults(message) {
+  results.replaceChildren(empty.cloneNode(true));
+  count.textContent = "";
+  status.textContent = message;
+}
+
+document.querySelector("#example").addEventListener("click", () => {
+  brief.value = exampleBrief;
+  draft.value = exampleDraft;
+  clearResults("Example loaded. Select Find evidence to run the model.");
+});
+
+for (const field of [brief, draft]) {
+  field.addEventListener("input", () => clearResults("Draft ready for review."));
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const requirements = brief.value.split(/\n+/).map((line) => line.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, "")).filter(Boolean);
+  const chunks = passages(draft.value);
+  if (!requirements.length || !chunks.length) {
+    clearResults("Enter at least one requirement and a draft.");
+    return;
+  }
+  if (requirements.length > 20) {
+    clearResults("Use 20 requirements or fewer.");
+    return;
+  }
+
+  const originalBrief = brief.value;
+  const originalDraft = draft.value;
+  analyze.disabled = true;
+  clearResults("Preparing the on-device model…");
+  try {
+    const { embed, similarity } = await getEngine();
+    if (brief.value !== originalBrief || draft.value !== originalDraft) return;
+    status.textContent = "Comparing passages…";
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (brief.value !== originalBrief || draft.value !== originalDraft) return;
+
+    const vectors = chunks.map((passage) => ({ passage, embedding: embed(passage) }));
+    const reviews = requirements.map((requirement) => {
+      const query = embed(requirement);
+      let best = { score: -Infinity, passage: "" };
+      for (const { passage, embedding } of vectors) {
+        const score = similarity(query, embedding);
+        if (score > best.score) best = { score, passage };
+      }
+      return { requirement, ...best };
+    });
+    render(reviews);
+    status.textContent = "Semantic similarity is a lead. Check each passage for actual proof.";
+  } catch (error) {
+    console.error("Briefcheck analysis failed", error);
+    if (brief.value === originalBrief && draft.value === originalDraft) {
+      clearResults("Analysis failed. Check your connection or browser and try again.");
+    }
+  } finally {
+    analyze.disabled = false;
+  }
+});
