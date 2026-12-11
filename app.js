@@ -2,18 +2,19 @@ const exampleBrief = [
   "Identify the AI model and explain what the model does.",
   "Describe a specific test and its result.",
   "Name the project contributors and their roles.",
-  "Give one limitation or failure case."
+  "Explain whether the app works offline."
 ].join("\n");
 
 const exampleDraft = [
-  "TrailTag helps student hikers catalog photos from campus walks. MobileNet sorts the uploaded photos into likely categories such as bird, tree, and trail sign.",
-  "We checked our classifier against twelve hand-labeled pictures. It correctly labeled ten, and the other two showed the wrong category.",
+  "TrailTag helps student hikers catalog photos from campus walks. The AI model is MobileNet, which classifies photos of campus wildlife and landmarks.",
+  "In a test of twelve hand-labeled pictures, the classifier picked the expected category for ten.",
   "Morgan designed the interface. Riley built the image classifier."
 ].join("\n\n");
 
 const sdk = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-text@1.3.0";
 const modelUrl = "https://storage.googleapis.com/mediapipe-tasks/text_embedder/universal_sentence_encoder.tflite";
-const matchThreshold = 0.33;
+const matchThreshold = 0.72;
+const commonWords = new Set("a an and are as at be by does for from give how in is it of on or provide that the their to what whether with works".split(" "));
 const form = document.querySelector("#review-form");
 const brief = document.querySelector("#brief");
 const draft = document.querySelector("#draft");
@@ -54,6 +55,16 @@ function passages(value) {
   }).filter((value, index, all) => all.indexOf(value) === index);
 }
 
+function terms(value) {
+  const words = value.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  return new Set(words.filter((word) => !commonWords.has(word)));
+}
+
+function termOverlap(query, passage) {
+  if (query.size === 0) return 0;
+  return [...query].filter((word) => passage.has(word)).length / query.size;
+}
+
 function render(reviews) {
   const cards = reviews.map(({ requirement, passage, score }) => {
     const card = document.createElement("article");
@@ -71,7 +82,7 @@ function render(reviews) {
     quote.textContent = passage;
     const detail = document.createElement("small");
     detail.className = "score";
-    detail.textContent = (strong ? "Closest passage" : "Weakest evidence flag · closest passage") + " · similarity " + score.toFixed(2);
+    detail.textContent = "Closest passage · match score " + score.toFixed(2);
     card.append(header, quote, detail);
     return card;
   });
@@ -120,18 +131,21 @@ form.addEventListener("submit", async (event) => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     if (brief.value !== originalBrief || draft.value !== originalDraft) return;
 
-    const vectors = chunks.map((passage) => ({ passage, embedding: embed(passage) }));
+    const vectors = chunks.map((passage) => ({
+      passage, embedding: embed(passage), words: terms(passage)
+    }));
     const reviews = requirements.map((requirement) => {
       const query = embed(requirement);
+      const queryWords = terms(requirement);
       let best = { score: -Infinity, passage: "" };
-      for (const { passage, embedding } of vectors) {
-        const score = similarity(query, embedding);
+      for (const { passage, embedding, words } of vectors) {
+        const score = 0.85 * similarity(query, embedding) + 0.15 * termOverlap(queryWords, words);
         if (score > best.score) best = { score, passage };
       }
       return { requirement, ...best };
     });
     render(reviews);
-    status.textContent = "Semantic similarity is a lead. Check each passage for actual proof.";
+    status.textContent = "A match is a lead. Check each passage for actual proof.";
   } catch (error) {
     console.error("Briefcheck analysis failed", error);
     if (brief.value === originalBrief && draft.value === originalDraft) {
